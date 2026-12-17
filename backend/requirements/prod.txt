@@ -1,0 +1,4 @@
+-r base.txt
+
+# Production Server Enhancements
+gunicorn>=22.0.0
