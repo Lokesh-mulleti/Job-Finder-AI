@@ -1,6 +1,7 @@
+from unittest.mock import patch
 import pytest
 from httpx import AsyncClient
-from unittest.mock import patch
+from app.core.config import settings
 
 
 @pytest.mark.asyncio
@@ -13,7 +14,7 @@ async def test_root_liveness_check(async_client: AsyncClient) -> None:
     
     data = response.json()
     assert data["status"] == "healthy"
-    assert data["service"] == "Agent Job Finder"
+    assert data["service"] == settings.APP_NAME
     assert "version" in data
     assert "environment" in data
     

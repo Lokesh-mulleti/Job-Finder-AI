@@ -53,14 +53,17 @@ jobs:
           pip install pytest pytest-asyncio anyio httpx aiosqlite
 
       - name: Run Backend Pytest Suite
+        working-directory: ./backend
         env:
+          APP_NAME: Agent Job Finder
+          APP_ENV: test
           DATABASE_URL: postgresql+asyncpg://careeragent_user:careeragent_secure_password@localhost:5432/careeragent_db
           REDIS_URL: redis://localhost:6379/0
           CELERY_BROKER_URL: redis://localhost:6379/1
           CELERY_RESULT_BACKEND: redis://localhost:6379/2
           SECRET_KEY: ci_test_secret_key_long_enough_for_jwt_auth_32_chars
         run: |
-          python -m pytest backend/tests -v
+          python -m pytest tests -v
 
   frontend-build:
     name: Frontend TypeScript & Vite Build
@@ -75,7 +78,7 @@ jobs:
         with:
           node-version: "20"
           cache: "npm"
-          cache-dependency-path: "apps/web/package.json"
+          cache-dependency-path: "apps/web/package-lock.json"
 
       - name: Install Frontend Dependencies
         working-directory: ./apps/web
