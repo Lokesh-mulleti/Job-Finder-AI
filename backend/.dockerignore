@@ -17,6 +17,6 @@ htmlcov/
 *.sqlite
 *.sqlite3
 .DS_Store
-storage/
-temp/
+/storage/
+/temp/
 tests/

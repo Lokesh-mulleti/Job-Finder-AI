@@ -82,7 +82,8 @@ dist/
 .DS_Store
 Thumbs.db
 
-# Storage / Uploads
-uploads/
-storage/
-temp/
+# Storage / Uploads (anchored to runtime folders so backend/app/core/storage/ is tracked)
+/uploads/
+/storage/
+/backend/storage/
+/temp/
