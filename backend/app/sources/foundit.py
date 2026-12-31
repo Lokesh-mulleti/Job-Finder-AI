@@ -66,8 +66,8 @@ class FounditJobSource(BaseJobSource):
             is_remote=is_remote,
             employment_type="Full-time",
             experience_level=exp_lvl,
-            salary_min=float(min_sal),
-            salary_max=float(max_sal),
+            salary_min=float(min_sal) if min_sal is not None else None,
+            salary_max=float(max_sal) if max_sal is not None else None,
             currency=curr,
             description=desc[:3500],
             requirements=[

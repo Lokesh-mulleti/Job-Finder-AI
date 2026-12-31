@@ -70,7 +70,7 @@ class NotificationRepository(BaseRepository[Notification, dict, dict]):
             .values(status="read", read_at=now)
         )
         res = await db.execute(stmt)
-        return res.rowcount
+        return int(getattr(res, "rowcount", 0) or 0)
 
     async def create_notification(
         self,

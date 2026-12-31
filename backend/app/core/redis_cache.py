@@ -45,7 +45,7 @@ class RedisCacheManager:
             self._is_redis_available = False
             if self._redis_client:
                 try:
-                    await self._redis_client.aclose()
+                    await self._redis_client.aclose()  # type: ignore[attr-defined]
                 except Exception:
                     pass
                 self._redis_client = None
@@ -128,7 +128,7 @@ class RedisCacheManager:
                 decode_responses=True,
             )
             await client.ping()
-            await client.aclose()
+            await client.aclose()  # type: ignore[attr-defined]
             return True, "connected"
         except Exception as exc:
             return False, str(exc)

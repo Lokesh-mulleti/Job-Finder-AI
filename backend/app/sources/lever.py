@@ -36,7 +36,7 @@ class LeverJobSource(BaseJobSource):
                     status_code=502,
                 ) from exc
 
-    def normalize_job(self, raw_job: dict[str, Any], company: str) -> NormalizedJob:
+    def normalize_job(self, raw_job: dict[str, Any], company: str | None = None) -> NormalizedJob:
         raw_id = str(raw_job.get("id", ""))
         title = raw_job.get("text", "Untitled Role").strip()
 
@@ -60,14 +60,15 @@ class LeverJobSource(BaseJobSource):
         if created_at_ms and isinstance(created_at_ms, (int, float)):
             posted_at = datetime.fromtimestamp(created_at_ms / 1000.0, tz=timezone.utc)
 
-        board_slug = company.lower().replace(" ", "")
+        company_name = company or "Unknown"
+        board_slug = company_name.lower().replace(" ", "")
         job_url = raw_job.get("hostedUrl") or raw_job.get("applyUrl") or f"https://jobs.lever.co/{board_slug}/{raw_id}"
 
         return NormalizedJob(
             source=self.source_name,
             source_job_id=raw_id,
             title=title,
-            company=company.capitalize(),
+            company=company_name.capitalize(),
             location=location_str,
             is_remote=is_remote,
             employment_type=commitment,

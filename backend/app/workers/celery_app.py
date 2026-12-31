@@ -46,11 +46,11 @@ except ImportError:
     # Lightweight mock for test suites and dev without celery dependency
     class MockCelery:
         def __init__(self, *args: Any, **kwargs: Any) -> None:
-            self.conf = {}
+            self.conf: dict[str, Any] = {}
 
         def task(self, *args: Any, **kwargs: Any) -> Callable:
             def decorator(f: Callable) -> Callable:
-                f.delay = f
+                setattr(f, "delay", f)
                 return f
             return decorator
 

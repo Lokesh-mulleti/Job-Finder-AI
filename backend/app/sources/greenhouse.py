@@ -36,7 +36,7 @@ class GreenhouseJobSource(BaseJobSource):
                     status_code=502,
                 ) from exc
 
-    def normalize_job(self, raw_job: dict[str, Any], company: str) -> NormalizedJob:
+    def normalize_job(self, raw_job: dict[str, Any], company: str | None = None) -> NormalizedJob:
         raw_id = str(raw_job.get("id", ""))
         title = raw_job.get("title", "Untitled Role").strip()
         
@@ -64,14 +64,15 @@ class GreenhouseJobSource(BaseJobSource):
             except ValueError:
                 pass
 
-        board_slug = company.lower().replace(" ", "")
+        company_name = company or "Unknown"
+        board_slug = company_name.lower().replace(" ", "")
         job_url = raw_job.get("absolute_url") or f"https://boards.greenhouse.io/{board_slug}/jobs/{raw_id}"
 
         return NormalizedJob(
             source=self.source_name,
             source_job_id=raw_id,
             title=title,
-            company=company.capitalize(),
+            company=company_name.capitalize(),
             location=location_name if location_name else None,
             is_remote=is_remote,
             employment_type="Full-time",

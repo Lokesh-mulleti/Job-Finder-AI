@@ -70,7 +70,7 @@ class BaseLLMClient(ABC):
         except Exception:
             try:
                 fields = response_model.model_fields
-                defaults = {}
+                defaults: dict[str, Any] = {}
                 for field_name, field_info in fields.items():
                     if field_info.is_required():
                         annotation = field_info.annotation
@@ -389,7 +389,7 @@ class OpenAILLMClient(BaseLLMClient):
 class GeminiLLMClient(BaseLLMClient):
     """Client for Google Gemini (e.g. gemini-2.5-flash, gemini-1.5-pro) models."""
 
-    def __init__(self, api_key: str | None = None, model: str = "gemini-1.5-flash") -> None:
+    def __init__(self, api_key: str | None = None, model: str = "gemini-2.5-flash") -> None:
         self.api_key = api_key or settings.LLM_API_KEY
         self.model = model
 
@@ -397,7 +397,11 @@ class GeminiLLMClient(BaseLLMClient):
         if not self.api_key:
             return await MockFallbackLLMClient().generate(prompt, system_prompt)
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+        headers = {
+            "x-goog-api-key": self.api_key,
+            "Content-Type": "application/json",
+        }
         payload = {
             "contents": [
                 {
@@ -407,17 +411,22 @@ class GeminiLLMClient(BaseLLMClient):
                 }
             ],
             "generationConfig": {
-                "temperature": 0.2,
+                "temperature": settings.LLM_TEMPERATURE,
             }
         }
         async with httpx.AsyncClient(timeout=30.0) as client:
             try:
-                res = await client.post(url, json=payload)
+                res = await client.post(url, headers=headers, json=payload)
                 res.raise_for_status()
                 data = res.json()
                 return data["candidates"][0]["content"]["parts"][0]["text"]
+            except httpx.HTTPStatusError as exc:
+                logger.error(
+                    f"Gemini API HTTP {exc.response.status_code} error. Falling back to mock client."
+                )
+                return await MockFallbackLLMClient().generate(prompt, system_prompt)
             except Exception as exc:
-                logger.error(f"Gemini API call failed: {str(exc)}. Falling back to mock client.")
+                logger.error(f"Gemini API call failed ({type(exc).__name__}). Falling back to mock client.")
                 return await MockFallbackLLMClient().generate(prompt, system_prompt)
 
 
@@ -428,6 +437,9 @@ def get_llm_client() -> BaseLLMClient:
         return GeminiLLMClient(api_key=settings.LLM_API_KEY, model=settings.LLM_MODEL)
     elif provider == "ollama":
         return OllamaLLMClient(base_url=settings.OLLAMA_BASE_URL, model=settings.LLM_MODEL)
-    elif provider == "openai" and settings.OPENAI_API_KEY:
-        return OpenAILLMClient(api_key=settings.OPENAI_API_KEY, model=settings.LLM_MODEL)
+    elif provider == "openai" and (settings.OPENAI_API_KEY or settings.LLM_API_KEY):
+        return OpenAILLMClient(
+            api_key=settings.OPENAI_API_KEY or settings.LLM_API_KEY,
+            model=settings.LLM_MODEL,
+        )
     return MockFallbackLLMClient()

@@ -7,7 +7,7 @@ from app.core.logging import logger
 
 # Create asynchronous SQLAlchemy engine
 engine = create_async_engine(
-    settings.DATABASE_URL,
+    settings.DATABASE_URL or "",
     echo=False,
     future=True,
     pool_size=10,
@@ -65,7 +65,7 @@ async def check_redis_connection() -> tuple[bool, str]:
             socket_connect_timeout=3,
         )
         await redis_client.ping()
-        await redis_client.aclose()
+        await redis_client.aclose()  # type: ignore[attr-defined]
         return True, "connected"
     except Exception as exc:
         logger.error(f"Redis health check failed: {str(exc)}")

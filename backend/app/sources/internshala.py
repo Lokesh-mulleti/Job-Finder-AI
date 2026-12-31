@@ -66,7 +66,8 @@ class InternshalaJobSource(BaseJobSource):
                 if not link_el or not link_el.get("href"):
                     continue
 
-                href = link_el["href"].strip()
+                raw_href = link_el.get("href")
+                href = raw_href[0].strip() if isinstance(raw_href, list) else str(raw_href).strip()
                 if href in seen_urls:
                     continue
                 seen_urls.add(href)
@@ -152,8 +153,8 @@ class InternshalaJobSource(BaseJobSource):
             is_remote=is_remote,
             employment_type=emp_type,
             experience_level=exp_lvl,
-            salary_min=float(min_sal),
-            salary_max=float(max_sal),
+            salary_min=float(min_sal) if min_sal is not None else None,
+            salary_max=float(max_sal) if max_sal is not None else None,
             currency=curr or "INR",
             description=f"Active verified {emp_type} opportunity for {title} at {comp}. Location: {loc}. Posted on official Internshala career portal.",
             requirements=[

@@ -31,8 +31,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             "Unsafe default SECRET_KEY detected in production! Set a unique 32+ character SECRET_KEY."
         )
 
+    import importlib
+    importlib.import_module("app.models")
     from sqlalchemy import text
-    import app.models  # noqa: F401
     from app.db.session import engine
     from app.models.base import Base
     try:
