@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://job-finder-ai-7e29.onrender.com"
+      "destination": "https://job-finder-ai-7e29.onrender.com/api/:path*"
     },
     {
       "source": "/((?!api/|robots\\.txt|sitemap\\.xml|favicon\\.ico|favicon\\.svg|favicon-16x16\\.png|favicon-32x32\\.png|apple-touch-icon\\.png|icon\\.png|icon-192\\.png|icon-512\\.png|site\\.webmanifest|assets/).*)",
