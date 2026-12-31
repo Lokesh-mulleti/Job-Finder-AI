@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from pydantic import Field, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import URL
 
 
@@ -77,7 +77,7 @@ class Settings(BaseSettings):
     )
 
     # CORS Settings
-    ALLOWED_ORIGINS: list[str] = [
+    ALLOWED_ORIGINS: Annotated[list[str], NoDecode] = [
         "http://localhost:3000",
         "http://localhost:5173",
         "http://localhost:5174",
@@ -93,12 +93,17 @@ class Settings(BaseSettings):
     @classmethod
     def assemble_cors_origins(cls, v: Any) -> list[str]:
         if isinstance(v, str):
-            if v.startswith("["):
+            raw = v.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
                 try:
-                    return json.loads(v)
+                    parsed = json.loads(raw)
+                    if isinstance(parsed, list):
+                        return [str(i).strip() for i in parsed if str(i).strip()]
                 except Exception:
                     pass
-            return [i.strip() for i in v.split(",") if i.strip()]
+            return [i.strip().strip('"').strip("'") for i in raw.split(",") if i.strip()]
         elif isinstance(v, (list, tuple)):
             return [str(i) for i in v]
         return []
