@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /profile
+Disallow: /applications
+Disallow: /resumes
+Disallow: /ai-studio
+

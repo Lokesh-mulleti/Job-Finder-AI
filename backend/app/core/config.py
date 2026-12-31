@@ -1,9 +1,59 @@
 import json
 from pathlib import Path
 from typing import Any, Literal
-from pydantic import Field, field_validator
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
+
+
+def _normalize_async_db_url(raw_url: str) -> str:
+    """Normalize PostgreSQL URLs from cloud providers (Neon, Render, Supabase) for asyncpg."""
+    if raw_url.startswith("sqlite+aiosqlite:///") and "./" in raw_url:
+        db_path = Path(__file__).resolve().parent.parent.parent / "jobfinder.db"
+        return f"sqlite+aiosqlite:///{db_path.as_posix()}"
+
+    if raw_url.startswith("postgres://"):
+        raw_url = "postgresql+asyncpg://" + raw_url[len("postgres://") :]
+    elif raw_url.startswith("postgresql://"):
+        raw_url = "postgresql+asyncpg://" + raw_url[len("postgresql://") :]
+
+    if raw_url.startswith("postgresql+asyncpg://"):
+        parts = urlsplit(raw_url)
+        query_items = []
+        for key, value in parse_qsl(parts.query, keep_blank_values=True):
+            lower_key = key.lower()
+            if lower_key == "channel_binding":
+                continue
+            if lower_key == "sslmode":
+                query_items.append(("ssl", "disable" if value.lower() == "disable" else "require"))
+                continue
+            query_items.append((key, value))
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query_items), parts.fragment))
+
+    return raw_url
+
+
+def _normalize_sync_db_url(raw_url: str) -> str:
+    """Normalize PostgreSQL URLs for synchronous SQLAlchemy/Alembic drivers (psycopg2)."""
+    if raw_url.startswith("sqlite:///") and "./" in raw_url:
+        db_path = Path(__file__).resolve().parent.parent.parent / "jobfinder.db"
+        return f"sqlite:///{db_path.as_posix()}"
+
+    if raw_url.startswith("postgres://"):
+        raw_url = "postgresql://" + raw_url[len("postgres://") :]
+    elif raw_url.startswith("postgresql+asyncpg://"):
+        raw_url = "postgresql://" + raw_url[len("postgresql+asyncpg://") :]
+
+    if raw_url.startswith("postgresql://"):
+        parts = urlsplit(raw_url)
+        query_items = [
+            ("sslmode", value) if key.lower() == "ssl" else (key, value)
+            for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        ]
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query_items), parts.fragment))
+
+    return raw_url
 
 
 class Settings(BaseSettings):
@@ -65,11 +115,8 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def assemble_async_db_connection(cls, v: str | None, info: Any) -> str:
-        if isinstance(v, str) and v:
-            if v.startswith("sqlite+aiosqlite:///") and "./" in v:
-                db_path = Path(__file__).resolve().parent.parent.parent / "jobfinder.db"
-                return f"sqlite+aiosqlite:///{db_path.as_posix()}"
-            return v
+        if isinstance(v, str) and v.strip():
+            return _normalize_async_db_url(v.strip())
         values = info.data
         user = values.get("POSTGRES_USER", "jobfinder_user")
         password = values.get("POSTGRES_PASSWORD", "jobfinder_secure_password")
@@ -88,12 +135,12 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL_SYNC", mode="before")
     @classmethod
     def assemble_sync_db_connection(cls, v: str | None, info: Any) -> str:
-        if isinstance(v, str) and v:
-            if v.startswith("sqlite:///") and "./" in v:
-                db_path = Path(__file__).resolve().parent.parent.parent / "jobfinder.db"
-                return f"sqlite:///{db_path.as_posix()}"
-            return v
+        if isinstance(v, str) and v.strip():
+            return _normalize_sync_db_url(v.strip())
         values = info.data
+        async_url = values.get("DATABASE_URL")
+        if isinstance(async_url, str) and async_url.strip():
+            return _normalize_sync_db_url(async_url.strip())
         user = values.get("POSTGRES_USER", "jobfinder_user")
         password = values.get("POSTGRES_PASSWORD", "jobfinder_secure_password")
         server = values.get("POSTGRES_SERVER", "localhost")
@@ -115,6 +162,15 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/1"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/2"
+
+    @model_validator(mode="after")
+    def sync_celery_urls_with_redis(self) -> "Settings":
+        if self.REDIS_URL != "redis://localhost:6379/0":
+            if self.CELERY_BROKER_URL == "redis://localhost:6379/1":
+                self.CELERY_BROKER_URL = self.REDIS_URL
+            if self.CELERY_RESULT_BACKEND == "redis://localhost:6379/2":
+                self.CELERY_RESULT_BACKEND = self.REDIS_URL
+        return self
 
     # Security & Auth Tokens
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 43200  # 30 Days

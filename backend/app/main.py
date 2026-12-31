@@ -31,10 +31,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             "Unsafe default SECRET_KEY detected in production! Set a unique 32+ character SECRET_KEY."
         )
 
+    from sqlalchemy import text
+    import app.models  # noqa: F401
     from app.db.session import engine
     from app.models.base import Base
     try:
         async with engine.begin() as conn:
+            if conn.dialect.name == "postgresql":
+                await conn.execute(text('CREATE EXTENSION IF NOT EXISTS "uuid-ossp"'))
+                await conn.execute(text('CREATE EXTENSION IF NOT EXISTS "vector"'))
             await conn.run_sync(Base.metadata.create_all)
         logger.info("Database schema verified and initialized.")
     except Exception as exc:
